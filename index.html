@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>ChronosNex - 核心数据管理舱</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0d1117; color: #c9d1d9; max-width: 800px; margin: 0 auto; padding: 40px 20px; line-height: 1.6; }
+        .glass-panel { background: rgba(22, 27, 34, 0.8); border: 1px solid rgba(48, 54, 61, 0.8); border-radius: 12px; padding: 25px; margin-bottom: 20px; }
+        h1 { color: #58a6ff; font-size: 1.5rem; margin-top: 0; border-bottom: 1px solid #30363d; padding-bottom: 10px; }
+        input { width: 100%; padding: 10px; margin: 8px 0 15px 0; border: 1px solid #30363d; border-radius: 6px; background: #010409; color: #fff; box-sizing: border-box; }
+        button { padding: 10px 15px; border-radius: 6px; border: none; cursor: pointer; font-weight: bold; transition: 0.2s; background: #238636; color: white; }
+        button:hover { background: #2ea44f; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-blue { background: #1f6feb; }
+        .btn-blue:hover { background: #388bfd; }
+        
+        .level-row { display: flex; justify-content: space-between; align-items: center; padding: 15px; background: rgba(255,255,255,0.02); border: 1px solid #30363d; margin-bottom: 10px; border-radius: 8px; }
+        .level-info strong { color: #f59e0b; font-size: 1.1rem; display: block; }
+        .level-info span { font-size: 0.85rem; color: #8b949e; }
+        
+        #log-window { background: #010409; color: #3fb950; padding: 15px; border-radius: 8px; height: 200px; overflow-y: auto; font-family: monospace; font-size: 0.85rem; border: 1px solid #30363d; margin-top: 20px; }
+        #workspace { display: none; margin-top: 30px; }
+    </style>
+</head>
+<body>
+
+    <div class="glass-panel">
+        <h1>🔐 身份核验与目标锁定</h1>
+        <input type="password" id="token" placeholder="输入 GitHub Token">
+        <input type="text" id="repo" placeholder="输入仓库名 (例如: owner/repo，如 catchase365-crypto/read)">
+        <button onclick="initWorkspace()" class="btn-blue" style="width: 100%;">载入闯关管理地图</button>
+    </div>
+
+    <div id="workspace">
+        <div class="glass-panel" id="levels-container">
+            <h1>🌌 闯关数据投递节点 (Level 1 - 30)</h1>
+            </div>
+
+        <div class="glass-panel">
+            <h1>🌐 全局索引构建 (Index Builder)</h1>
+            <p style="font-size: 0.9rem; color: #8b949e;">完成所有卡片投递后，点击下方按钮扫描仓库，生成前端所需的主线索引文件 index.json。</p>
+            <button onclick="buildGlobalIndex()" style="width: 100%; padding: 15px; font-size: 1.1rem;">🚀 一键扫描仓库并更新全局索引</button>
+        </div>
+    </div>
+
+    <div id="log-window">日志终端就绪...等待指令。</div>
+
+    <script>
+        const logWin = document.getElementById('log-window');
+        function log(msg) {
+            logWin.innerHTML += `<div>[${new Date().toLocaleTimeString()}] ${msg}</div>`;
+            logWin.scrollTop = logWin.scrollHeight;
+        }
+
+        // 定义 30 个维度的闯关地图体系
+        const levelsDef = [
+            { id: 1, name: "辅元连读", desc: "词尾辅音与首元音" },
+            { id: 2, name: "基础失爆", desc: "爆破音收敛" },
+            { id: 3, name: "元音弱读", desc: "功能词弱化" },
+            { id: 4, name: "施瓦音", desc: "中央元音运用" },
+            { id: 5, name: "词重音", desc: "主重音打击" },
+            { id: 6, name: "次重音", desc: "多音节节奏" },
+            { id: 7, name: "意群断句", desc: "词组块化" },
+            { id: 8, name: "短停顿", desc: "基础呼吸感" },
+            { id: 9, name: "长停顿", desc: "长句节奏" },
+            { id: 10, name: "句重音", desc: "核心词凸显" },
+            { id: 11, name: "辅辅连读", desc: "相似辅音合并" },
+            { id: 12, name: "进阶失爆", desc: "复杂词失爆" },
+            { id: 13, name: "发音同化", desc: "相邻音变" },
+            { id: 14, name: "长句降调", desc: "句末落幕感" },
+            { id: 15, name: "疑问升调", desc: "语气控制" },
+            { id: 16, name: "极速吞音", desc: "高频省音" },
+            { id: 17, name: "复合连读", desc: "多词连读" },
+            { id: 18, name: "节奏重塑", desc: "抑扬顿挫" },
+            { id: 19, name: "长句呼吸", desc: "气息控制" },
+            { id: 20, name: "高频短句", desc: "日常极速交流" },
+            { id: 21, name: "生存口语", desc: "生活场景本能" },
+            { id: 22, name: "职场词汇", desc: "专业重音" },
+            { id: 23, name: "商务表达", desc: "会议高频连读" },
+            { id: 24, name: "情绪语调", desc: "情感带入" },
+            { id: 25, name: "语速突破", desc: "1.2倍速跟读" },
+            { id: 26, name: "母语习惯", desc: "Native细节" },
+            { id: 27, name: "极限弱化", desc: "极弱读" },
+            { id: 28, name: "混合技巧", desc: "发音叠加" },
+            { id: 29, name: "综合盲测", desc: "全技巧混练" },
+            { id: 30, name: "巅峰心流", desc: "无缝长段落" }
+        ];
+
+        // 页面加载时自动读取本地记住的 Token 和仓库名
+        window.onload = () => {
+            if (localStorage.getItem('chronos_token')) document.getElementById('token').value = localStorage.getItem('chronos_token');
+            if (localStorage.getItem('chronos_repo')) document.getElementById('repo').value = localStorage.getItem('chronos_repo');
+        };
+
+        function initWorkspace() {
+            const token = document.getElementById('token').value;
+            const repo = document.getElementById('repo').value;
+            // 自动把密码记在浏览器本地，刷新不丢
+            localStorage.setItem('chronos_token', token);
+            localStorage.setItem('chronos_repo', repo);
+            if (!token || !repo || !repo.includes('/')) return alert("请正确填写 Token 和 仓库名(owner/repo)");
+
+            const container = document.getElementById('levels-container');
+            container.innerHTML = '<h1>🌌 闯关数据投递节点 (Level 1 - 30)</h1>';
+
+            levelsDef.forEach(lv => {
+                container.innerHTML += `
+                    <div class="level-row">
+                        <div class="level-info">
+                            <strong>Level ${lv.id}: ${lv.name}</strong>
+                            <span>${lv.desc} (目标路径: data/level-${lv.id}/)</span>
+                        </div>
+                        <button onclick="pasteAndUpload(${lv.id})">📋 剪贴板投递</button>
+                    </div>
+                `;
+            });
+
+            document.getElementById('workspace').style.display = 'block';
+            log("工作区载入成功，请开始投递数据。");
+        }
+
+        // 核心：读取剪贴板 -> 校验 JSON -> 独立文件上传
+        async function pasteAndUpload(levelId) {
+            try {
+                let text = await navigator.clipboard.readText();
+                if (!text) throw new Error("剪贴板为空，请先去复制 AI 生成的 JSON 代码！");
+
+                // 粗略清理 Markdown 代码块包裹 (防呆设计)
+                text = text.replace(/```json/g, '').replace(/```/g, '').trim();
+                
+                // 校验是否为合法 JSON
+                const parsed = JSON.parse(text);
+                const isArray = Array.isArray(parsed);
+                const cardCount = isArray ? parsed.length : 1;
+
+                log(`剪贴板校验通过，包含 ${cardCount} 张卡片。准备飞跃长城...`);
+
+                const token = document.getElementById('token').value;
+                const repo = document.getElementById('repo').value;
+                const fileName = `batch_${Date.now()}.json`; // 使用时间戳作为唯一文件名
+                const path = `data/level-${levelId}/${fileName}`;
+                
+                // 转码支持中文
+                const contentEncoded = btoa(unescape(encodeURIComponent(JSON.stringify(parsed, null, 2))));
+
+                const res = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, {
+                    method: 'PUT',
+                    headers: { 'Authorization': 'token ' + token, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        message: `Auto-CMS: 在 Level ${levelId} 新增 ${cardCount} 张卡片碎片`,
+                        content: contentEncoded
+                    })
+                });
+
+                if (!res.ok) throw new Error(await res.text());
+                log(`✅ 上传成功！文件已沉淀至: ${path}`);
+
+            } catch(e) {
+                log(`❌ 投递失败: ${e.message}`);
+                alert("操作失败！请检查:\n1. 剪贴板里是不是纯净的 JSON 代码？\n2. 浏览器是否允许该页面读取剪贴板？(建议在 localhost 或 https 环境下使用)");
+            }
+        }
+
+        // 核心：一键扫描全仓库，动态生成 index.json
+        async function buildGlobalIndex() {
+            const token = document.getElementById('token').value;
+            const repo = document.getElementById('repo').value;
+            log("开始调取卫星扫描仓库全局文件树...");
+
+            try {
+                // 1. 获取默认分支 (通常是 main 或 master)
+                const repoRes = await fetch(`https://api.github.com/repos/${repo}`, { headers: { 'Authorization': 'token ' + token } });
+                const repoInfo = await repoRes.json();
+                const defaultBranch = repoInfo.default_branch;
+
+                // 2. 递归获取整个文件树
+                const treeRes = await fetch(`https://api.github.com/repos/${repo}/git/trees/${defaultBranch}?recursive=1`, { headers: { 'Authorization': 'token ' + token } });
+                const treeData = await treeRes.json();
+
+                // 3. 统计各关卡文件
+                let indexData = {
+                    version: new Date().toISOString(),
+                    totalLevels: levelsDef.length,
+                    levels: levelsDef.map(lv => ({
+                        id: lv.id,
+                        title: lv.name,
+                        description: lv.desc,
+                        files: []
+                    }))
+                };
+
+                // 遍历文件树，把 data/level-X/ 下的 .json 文件归类
+                treeData.tree.forEach(item => {
+                    if (item.path.startsWith('data/level-') && item.path.endsWith('.json')) {
+                        const match = item.path.match(/level-(\d+)/);
+                        if (match) {
+                            const lvId = parseInt(match[1]);
+                            const levelObj = indexData.levels.find(l => l.id === lvId);
+                            if (levelObj) {
+                                levelObj.files.push(item.path);
+                            }
+                        }
+                    }
+                });
+
+                log("全局扫描完毕！开始将索引文件推送到 data/index.json...");
+
+                // 4. 获取可能存在的旧 index.json 的 SHA（覆盖必需）
+                let sha = undefined;
+                try {
+                    const checkRes = await fetch(`https://api.github.com/repos/${repo}/contents/data/index.json`, { headers: { 'Authorization': 'token ' + token } });
+                    if (checkRes.ok) sha = (await checkRes.json()).sha;
+                } catch(e) {}
+
+                // 5. 上传 index.json
+                const contentEncoded = btoa(unescape(encodeURIComponent(JSON.stringify(indexData, null, 2))));
+                const putRes = await fetch(`https://api.github.com/repos/${repo}/contents/data/index.json`, {
+                    method: 'PUT',
+                    headers: { 'Authorization': 'token ' + token, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        message: "Auto-CMS: 更新全局闯关地图索引",
+                        content: contentEncoded,
+                        sha: sha
+                    })
+                });
+
+                if (!putRes.ok) throw new Error(await putRes.text());
+                log("🚀 全局索引更新圆满成功！前端页面现在可以拉取到最新数据了。");
+
+            } catch (e) {
+                log(`❌ 索引构建失败: ${e.message}`);
+            }
+        }
+    </script>
+</body>
+</html>
